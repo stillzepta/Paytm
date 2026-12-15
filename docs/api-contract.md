@@ -23,13 +23,14 @@ POST /api/status accepts condition (unknown | no-visible-damage | visible-damage
 
 ## Demo recurring protection and claims
 
-The following endpoints require the configured demo session cookie, except plans, which remain public. All prices and provider actions are simulated.
+The following private endpoints require the configured demo cookie in local mode or a verified OIDC Bearer token in production. Plans remain public. Sample amounts and provider actions are simulated.
 
 | Method and path | Purpose | Request |
 |---|---|---|
 | `POST /api/auth/login` | Sign in as configured demo merchant/admin | `{email,password}` |
 | `POST /api/auth/logout` | Clear demo session | — |
 | `GET /api/auth/me` | Current demo identity | — |
+| `POST /api/merchant/profile` | Save authenticated merchant profile | `{name,type,city}` |
 | `GET /api/policies` | Merchant's policies | — |
 | `POST /api/policies` | Select a plan and cadence | `{planId,frequency}` |
 | `POST /api/autopay/mandates` | Record explicit recurring consent | `{policyId,consent:true}` |
@@ -44,7 +45,13 @@ The following endpoints require the configured demo session cookie, except plans
 | `PATCH /api/admin/claims/:id` | Human review and payout status transition | `{action,note?,payoutReference?}` |
 | `GET /api/admin/audit` | Admin audit log | — |
 | `GET /api/merchant/overview` | Merchant policy, mandate, payment, claim and notification summary | — |
+| `GET /api/notifications` | Merchant in-app notification feed | — |
+| `POST /api/webhooks/payment` | Verify and idempotently process normalized provider events | Provider signature header and signed event body |
+| `POST /api/cron/collect-due` | Dispatch due collection attempts using stable idempotency keys | `Authorization: Bearer <CRON_SECRET>` |
+| `POST /api/cron/reconcile` | Reconcile submitted attempts with provider status | `Authorization: Bearer <CRON_SECRET>` |
 
 Claim transitions are `submitted -> in_review -> approved/rejected`, optionally `in_review -> needs_information -> in_review`, and `approved -> payout_processing -> paid`. No AI or automatic coverage decision is made.
 
-The SQLite data and local evidence files are for a single-process demo. `activate` and `collect` are mock controls, not Paytm AutoPay APIs or provider webhooks. Production must use provider-authorized recurring mandates, verified callbacks, idempotency, reconciliation, and the insurer's policy and claim systems.
+Without `DATABASE_URL`, local mode uses SQLite; production requires managed Postgres. Without `S3_BUCKET`, local mode uses private disk storage; production requires private S3. The mock webhook verifier uses HMAC only for local demonstration. Production needs a provider-specific signature verifier and event normalizer. The collection and reconciliation routes are scheduled by the included GitHub Actions workflow using `APP_BASE_URL` and `CRON_SECRET`. No Paytm or insurer adapter is included.
+
+Normalized mock payment events use `{eventId,type,mandateReference,paymentReference?,idempotencyKey?,amountPaise?}` with `mandate.activated`, `mandate.cancelled`, `collection.succeeded` or `collection.failed`. A production adapter must map and verify the partner's actual callback schema.

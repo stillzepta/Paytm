@@ -26,7 +26,7 @@ Own src/app/api, src/server, tests, future database migrations and partner adapt
 6. Rehearse one kirana journey, unknown values, API failure and unsupported questions.
 
 ## Git routine
-This checkout is based on `origin/main` at `1a67c14`; current work is on `codex/paytm-upstream`. Continue using small feature branches/pull requests:
+Use the latest `origin/main` as the base for changes. Continue using small feature branches/pull requests:
 - feat/merchant-experience
 - feat/ai-assessment
 Use small pull requests, reviewed by the other teammate. Avoid concurrent edits to shared contracts and package.json. Pull main before each feature. Never force-push shared branches.

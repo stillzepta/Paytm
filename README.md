@@ -28,6 +28,12 @@ Copy .env.example to .env.local and set GEMINI_API_KEY and GEMINI_MODEL for the 
 
 All plan amounts remain synthetic. Mock mandate, collection and payout states do not authorize or move money and do not establish insurance coverage. Local SQLite and local evidence files are single-process demo storage. Do not enter real customer data.
 
+## Production adapter configuration
+
+The server selects PostgreSQL when `DATABASE_URL` is set; production refuses to fall back to SQLite. Evidence uploads use private S3 when `S3_BUCKET` is set; production refuses local-file fallback. Configure OIDC issuer, audience and JWKS URL with `AUTH_MODE=oidc`; demo password login is disabled in production. Use workload credentials/IAM for the bucket and server-side encryption. GitHub Actions can call protected collection and reconciliation jobs every 15 minutes using `APP_BASE_URL` and `CRON_SECRET` repository secrets.
+
+These are adapter paths, not live insurance/payment integrations. A partner-approved payment adapter must implement the provider's current mandate, collection, webhook signature/normalization and reconciliation contract. The included payment provider is a local mock and will not run in production. Notifications are available in-app; email/SMS delivery needs a configured provider.
+
 ## Workflow
 
 See [API contract](docs/api-contract.md), [demo script](docs/demo-script.md), [implementation notes](docs/implementation.md) and the team's [workflow](docs/workflow.md). Real Paytm AutoPay/settlement and insurer integrations require partner APIs and credentials, verified webhooks, reconciliation and insurer policy/claims handling. The frontend still needs to connect its screens to the new authenticated workflows.

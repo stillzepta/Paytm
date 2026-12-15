@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { issueSession } from '@/server/auth';
 const schema=z.object({email:z.string().email(),password:z.string().min(1)});
 export async function POST(req:Request){
+  if(process.env.NODE_ENV==='production'||process.env.AUTH_MODE==='oidc')return Response.json({error:'Demo password login is disabled. Use the configured identity provider and send its access token as a Bearer token.'},{status:409});
   try{
     const {email,password}=schema.parse(await req.json()); const clean=email.toLowerCase();
     const merchantEmail=(process.env.DEMO_MERCHANT_EMAIL||'merchant@example.test').toLowerCase();

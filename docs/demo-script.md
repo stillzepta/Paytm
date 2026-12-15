@@ -1,7 +1,7 @@
 # Backend demo walkthrough
 
 1. Sign in as the merchant with `POST /api/auth/login` and save the session cookie.
-2. Choose a sample plan from `GET /api/plans`, then call `POST /api/policies` with its ID and a cadence.
+2. Save merchant details with `POST /api/merchant/profile`. Choose a sample plan from `GET /api/plans`, then call `POST /api/policies` with its ID and a cadence.
 3. Record explicit consent with `POST /api/autopay/mandates`, then call `POST /api/autopay/mandates/{id}/activate` to simulate authorization.
 4. Simulate a failed collection with `{"success":false}` to see the retry date, then call again with `{"success":true}` to simulate a successful premium and activate the demo policy.
 5. Upload a synthetic image/video to `POST /api/evidence`; use returned metadata to submit `POST /api/claims` for the active policy.

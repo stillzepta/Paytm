@@ -16,9 +16,6 @@ Add PostgreSQL, authentication, merchant ownership checks, consent records and m
 ## Submission work
 Write docs/idea-proposal.md with team/theme, customer evidence, two-sentence idea, sourced market assumptions, Paytm distribution hypothesis, regulatory/partner questions, a 45-day pilot and resources. Do not represent hypothetical market capture as measured results.
 
-## Repository checkout
-The workspace now uses the fetched `stillzepta/Paytm` main commit (`1a67c14`) on branch `codex/paytm-upstream`, which tracks `origin/main`. No push has been made.
-
 ## Added: photos, status, plan selection and daily settlement preview
 - Photos: local object-URL previews, maximum four JPEG/PNG/WebP files at 5 MB each. No upload, storage or vision analysis yet.
 - POST /api/status: validates reported shop condition and policy dates; returns checkedAt, photo-review status and unverified policy timeline.
@@ -31,10 +28,17 @@ Person A owns photo capture, plan cards, consent UX and payment-status display. 
 Production payment design remains partner-dependent: obtain permitted settlement debit/mandate capabilities, insurer-approved premium timing and issuance rules. Track collection and coverage as separate states. Only an authenticated insurer issuance event can establish policy status and effective dates. Use verified webhooks, idempotency keys per merchant/settlement, a reconciled ledger, explicit limits and consent, and defined insufficient-funds/cancellation/refund handling. Photos alone cannot verify ownership, value or absence of hidden damage. Do not claim daily deductions guarantee daily insurance or immediate coverage.
 
 ## Added: demo backend for recurring premiums and claims
-- SQLite persists policies, mandates, premium attempts, claims, evidence metadata and audit events; migrations are under `db/migrations`.
+- Local SQLite persists policies, mandates, premium attempts, claims, evidence metadata and audit events; migrations are under `db/migrations`. Production selects managed Postgres with `DATABASE_URL` and refuses SQLite fallback.
 - Demo sessions use signed HttpOnly cookies and configured merchant/admin test credentials. These are local demo controls, not company identity.
 - The existing catalogue supports daily, weekly, monthly and annual sample payment intervals derived from its illustrative annual values.
 - The mock payment adapter records mandate consent/activation/collection/cancellation. It does not connect to Paytm AutoPay or debit a settlement.
-- Private local media uploads check file signatures and merchant ownership. Production must use encrypted private object storage.
+- Media uploads check file signatures and merchant ownership. Local mode stores private files; production requires private S3 with server-side encryption.
 - Admin review transitions and payout reference tracking are human-operated. A status feed is available through the merchant overview.
-- Frontend screens are not connected to these new authenticated APIs yet. Real provider webhooks, scheduled retries/reconciliation, insurer issuance/claims, AI assistance and production auth/database remain future work.
+- Frontend screens are not connected to these new authenticated APIs yet. Insurer issuance/claims, AI assistance and partner credentials remain future work.
+
+## Production operations groundwork
+- Auth switches to OIDC JWT/JWKS verification with issuer, audience, merchant ID and role claims. Demo password sessions are disabled in production.
+- The payment webhook route verifies provider signatures, stores event IDs with a unique key, and processes each event once. The included HMAC verifier is for the local mock only.
+- Due collection uses stable idempotency keys and a durable attempt table. Failed collections retry daily up to three times, then pause the mandate. Reconciliation checks unresolved submitted attempts with the provider.
+- GitHub Actions invokes protected collection and reconciliation routes every 15 minutes. In-app notifications are stored in an outbox; email/SMS delivery still needs a provider adapter.
+- Live operation still needs the partner-specific Paytm and insurer adapters, deployment secrets and callback schemas. The scaffold does not move funds or issue cover.
