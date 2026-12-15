@@ -1,34 +1,27 @@
 # Dukaan Suraksha
-Independent Paytm hackathon concept: merchant business protection review.
 
-## Implemented
-- Responsive Next.js onboarding and assessment screen.
-- POST /api/assessment with server-side validation.
-- Explicit unknown values and follow-up questions; no invented premiums.
-- Rules-based demo (not AI), no persistence, purchase or claim submission.
-- Standalone domain tests using Node's built-in test runner.
+Hackathon concept for merchant business protection. The existing responsive app provides a rules-based protection assessment, a sample cover comparison and a daily settlement preview. This branch adds demo backend workflows for recurring premiums and claim review.
 
-## Local setup
-Use Node.js 22 or newer.
+## Run locally
+
+Requires Node.js 22.13 or newer. Copy `.env.example` to `.env.local`, replace the demo passwords and set a long random `APP_SECRET`, then run:
 
 ```sh
 npm install
-npm test
-npm run typecheck
 npm run dev
 ```
-Open http://localhost:3000. Use synthetic data only.
-Run `npm run build` before deploying. Commit the generated package-lock.json after installing successfully; CI can then use npm ci.
 
-## Current verification limitations
-Dependencies could not be installed in the coding environment because network DNS was unavailable and npm's cache was incomplete. The Next.js build and browser UI therefore still need verification. Domain tests do not need dependencies.
+Demo identities use the configured merchant/admin emails. The seeded merchant ID is `merchant_demo`. The UI's existing assessment and daily deduction preview remain illustrative. The newly added policy, mandate, claim, evidence and admin APIs are available to a frontend integration through the API contract.
 
-## Collaboration
-See docs/workflow.md for ownership and stages, docs/api-contract.md for the endpoint, and docs/implementation.md for the AI and partner roadmap.
+## What the backend demo does
 
-## GitHub
-Target repository: https://github.com/stillzepta/Paytm.git
-The connector returned 404, so remote contents and write access are unverified. No push has been performed. Do not overwrite remote history: clone the remote into a separate directory once access is fixed, then copy these starter files into a feature branch.
+- Stores policies, mandates, premium collection records, claims and audit history in local SQLite using `db/migrations`.
+- Requires a signed HttpOnly merchant or admin demo session for policy, claim and admin APIs.
+- Accepts private JPEG, PNG, WebP and MP4 evidence uploads up to 15 MB, checks file signatures, and enforces merchant ownership.
+- Models a merchant-authorized recurring cadence (daily, weekly, monthly or yearly), mock collection outcomes, cancellation, claim review and payout status.
 
-## Extended demo
-After completing the assessment, preview shop photos, review reported shop condition and policy dates, compare three sample plans and simulate one daily settlement deduction with explicit consent. No photos are transmitted, and no real status verification, insurance issuance or funds movement occurs. Fourteen domain tests cover assessment and settlement rules. Browser/build verification still requires successful dependency installation.
+All plan amounts remain synthetic. Mock mandate, collection and payout states do not authorize or move money and do not establish insurance coverage. Local SQLite and local evidence files are single-process demo storage. Do not enter real customer data.
+
+## Workflow
+
+See [API contract](docs/api-contract.md), [demo script](docs/demo-script.md), [implementation notes](docs/implementation.md) and the team's [workflow](docs/workflow.md). Real Paytm AutoPay/settlement and insurer integrations require partner APIs and credentials, verified webhooks, reconciliation and insurer policy/claims handling. The frontend still needs to connect its screens to the new authenticated workflows.

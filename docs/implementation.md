@@ -1,8 +1,8 @@
 # Implementation roadmap
 
-## Current architecture
+## Assessment architecture
 Browser form -> POST /api/assessment -> pure validation/rules function -> review cards.
-The function is framework-independent so its tests can run without downloaded packages.
+The function is framework-independent so its tests can run without downloaded packages. The separate policy, premium and claim APIs use SQLite and demo sessions; the existing assessment flow remains stateless.
 
 ## AI core (next milestone)
 Add a server-only provider client, prompt and validated structured output contract. Use the merchant's Hindi/English description to extract shop type and declared asset values. Return null for absent values and evidence snippets for populated fields. Show the draft to the merchant before assessment. Treat user and document content as data, not instructions. Never silently replace failed AI with results labelled as AI.
@@ -16,8 +16,8 @@ Add PostgreSQL, authentication, merchant ownership checks, consent records and m
 ## Submission work
 Write docs/idea-proposal.md with team/theme, customer evidence, two-sentence idea, sourced market assumptions, Paytm distribution hypothesis, regulatory/partner questions, a 45-day pilot and resources. Do not represent hypothetical market capture as measured results.
 
-## Repository access recovery
-A GitHub connection named Primary was reported by the integration, but repository reads returned 404. Check that the repository URL exists and that the GitHub connection/installation has access to stillzepta/Paytm. Account authentication and repository permission are separate. The coding environment also cannot resolve github.com, so local cloning requires working network access. After access is restored, clone into a fresh directory and integrate this starter on a branch to preserve any remote history.
+## Repository checkout
+The workspace now uses the fetched `stillzepta/Paytm` main commit (`1a67c14`) on branch `codex/paytm-upstream`, which tracks `origin/main`. No push has been made.
 
 ## Added: photos, status, plan selection and daily settlement preview
 - Photos: local object-URL previews, maximum four JPEG/PNG/WebP files at 5 MB each. No upload, storage or vision analysis yet.
@@ -29,3 +29,12 @@ A GitHub connection named Primary was reported by the integration, but repositor
 Person A owns photo capture, plan cards, consent UX and payment-status display. Person B owns authenticated status adapters, private photo storage with upload validation, model-assisted photo review, insurer catalogue and settlement integration.
 
 Production payment design remains partner-dependent: obtain permitted settlement debit/mandate capabilities, insurer-approved premium timing and issuance rules. Track collection and coverage as separate states. Only an authenticated insurer issuance event can establish policy status and effective dates. Use verified webhooks, idempotency keys per merchant/settlement, a reconciled ledger, explicit limits and consent, and defined insufficient-funds/cancellation/refund handling. Photos alone cannot verify ownership, value or absence of hidden damage. Do not claim daily deductions guarantee daily insurance or immediate coverage.
+
+## Added: demo backend for recurring premiums and claims
+- SQLite persists policies, mandates, premium attempts, claims, evidence metadata and audit events; migrations are under `db/migrations`.
+- Demo sessions use signed HttpOnly cookies and configured merchant/admin test credentials. These are local demo controls, not company identity.
+- The existing catalogue supports daily, weekly, monthly and annual sample payment intervals derived from its illustrative annual values.
+- The mock payment adapter records mandate consent/activation/collection/cancellation. It does not connect to Paytm AutoPay or debit a settlement.
+- Private local media uploads check file signatures and merchant ownership. Production must use encrypted private object storage.
+- Admin review transitions and payout reference tracking are human-operated. A status feed is available through the merchant overview.
+- Frontend screens are not connected to these new authenticated APIs yet. Real provider webhooks, scheduled retries/reconciliation, insurer issuance/claims, AI assistance and production auth/database remain future work.
