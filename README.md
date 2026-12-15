@@ -14,6 +14,8 @@ npm run dev
 
 Sign in with the configured merchant/admin email and password. The merchant workspace connects profile setup, sample plan selection, frequency choice, simulated AutoPay authorization and first collection, private evidence upload, claim submission and status tracking. The admin workspace can review claims, inspect evidence and record demo payout status. All transactions and insurance products are simulations; no funds move and no policy is issued.
 
+For a local one-time UPI demonstration, set `PAYMENT_PROVIDER=upi-manual` and `MERCHANT_UPI_ID` in `.env.local`. Transfers remain pending until an admin checks the receiving account and enters the UTR. This mode has no AutoPay and never proves insurer coverage.
+
 The protection assessment and daily deduction preview remain illustrative. See the API contract for backend details.
 ## Verification
 Run `npm run typecheck`, `npm test` and `npm run build` to verify changes locally.

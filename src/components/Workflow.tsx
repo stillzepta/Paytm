@@ -7,6 +7,7 @@ type Plan = { id: string; name: string; annualPaise: number; stockLimit: number;
 type Policy = { id: string; plan_id: string; frequency: string; premium_paise: number; status: string; payment_status?: string; mandate_id?: string };
 type Claim = { id: string; status: string; incident_type: string; description: string; merchant_name?: string; estimated_loss_paise: number; evidence?: { id: string; fileName: string }[] };
 type Evidence = { storageRef: string; fileName: string; mimeType: string };
+type ManualPayment = { id: string; policyId: string; merchantName: string; amountPaise: number; paymentReference: string; createdAt: string };
 
 async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: 'no-store' });
@@ -22,8 +23,12 @@ export default function Workflow() {
   const [user, setUser] = useState<User | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [supportedFrequencies, setSupportedFrequencies] = useState(['daily', 'weekly', 'monthly', 'yearly']);
+  const [paymentProvider, setPaymentProvider] = useState('mock');
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
+  const [manualPayments, setManualPayments] = useState<ManualPayment[]>([]);
+  const [upiReferenceInputs, setUpiReferenceInputs] = useState<Record<string, string>>({});
+  const [upiPayment, setUpiPayment] = useState<{ id: string; policyId: string; reference: string; amountPaise: number; upiId: string; upiUrl: string } | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,8 +45,12 @@ export default function Workflow() {
       setPolicies(policyData.policies);
       setClaims(claimData.claims);
     } else {
-      const claimData = await jsonRequest<{ claims: Claim[] }>('/api/admin/claims');
+      const [claimData, paymentData] = await Promise.all([
+        jsonRequest<{ claims: Claim[] }>('/api/admin/claims'),
+        jsonRequest<{ payments: ManualPayment[] }>('/api/admin/upi-payments'),
+      ]);
       setClaims(claimData.claims);
+      setManualPayments(paymentData.payments);
     }
   }, []);
 
@@ -52,7 +61,7 @@ export default function Workflow() {
       setUser(data.user);
       await refresh(data.user.role);
     }).catch(() => undefined);
-    jsonRequest<{ plans: Plan[]; supportedFrequencies: string[] }>('/api/plans').then(data => { if (active) { setPlans(data.plans); setSupportedFrequencies(data.supportedFrequencies); } }).catch(() => undefined);
+    jsonRequest<{ plans: Plan[]; supportedFrequencies: string[]; paymentProvider: string }>('/api/plans').then(data => { if (active) { setPlans(data.plans); setSupportedFrequencies(data.supportedFrequencies); setPaymentProvider(data.paymentProvider); } }).catch(() => undefined);
     return () => { active = false; };
   }, [refresh]);
 
@@ -82,6 +91,13 @@ export default function Workflow() {
   async function authorize(policy: Policy) {
     setBusy(true); setError(''); setMessage('');
     try {
+      if (paymentProvider === 'upi-manual') {
+        const result = await jsonRequest<{ payment: { id: string; policyId: string; reference: string; amountPaise: number }; upiId: string; upiUrl: string }>('/api/payments/manual-upi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ policyId: policy.id }) });
+        setUpiPayment({ ...result.payment, upiId: result.upiId, upiUrl: result.upiUrl });
+        await refresh('merchant');
+        setMessage('Payment request created. Verify the transfer in the receiving account before marking it paid.');
+        return;
+      }
       const result = await jsonRequest<{ mandate: { id: string }; authorizationUrl: string | null; authorization?: { action: string; fields: Record<string, string> } }>('/api/autopay/mandates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ policyId: policy.id, consent: true }) });
       if (result.authorization) {
         const form = document.createElement('form'); form.method = 'POST'; form.action = result.authorization.action;
@@ -92,6 +108,17 @@ export default function Workflow() {
       await jsonRequest(`/api/autopay/mandates/${result.mandate.id}/collect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true }) });
       await refresh('merchant'); setMessage('Demo AutoPay authorized and first premium simulated. No funds moved and no insurance cover was issued.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not authorize demo AutoPay'); }
+    finally { setBusy(false); }
+  }
+
+  async function reviewUpiPayment(payment: ManualPayment, action: 'confirm' | 'reject') {
+    setBusy(true); setError('');
+    try {
+      const upiReference = upiReferenceInputs[payment.id]?.trim();
+      if (action === 'confirm' && !upiReference) throw new Error('Enter the transfer reference after checking your receiving account.');
+      await jsonRequest(`/api/admin/upi-payments/${payment.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, upiReference }) });
+      await refresh('admin'); setMessage(action === 'confirm' ? 'Transfer confirmed. Insurance cover still requires insurer issuance.' : 'Transfer marked unverified.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Payment review failed'); }
     finally { setBusy(false); }
   }
 
@@ -156,7 +183,7 @@ export default function Workflow() {
           <div className="plan-grid">{plans.map(plan => { const amount = frequency === 'daily' ? Math.ceil(plan.annualPaise / 365) : frequency === 'weekly' ? Math.ceil(plan.annualPaise * 7 / 365) : frequency === 'monthly' ? Math.ceil(plan.annualPaise / 12) : plan.annualPaise; return <article key={plan.id}><h3>{plan.name}</h3><strong>₹{(amount / 100).toFixed(2)} / {frequency}</strong><p>{plan.description}</p><small>Exclusions: {plan.exclusions.join(', ')}. {plan.excess}. Sample only.</small><button type="button" disabled={busy} aria-pressed={selectedPlan === plan.id} onClick={() => { setSelectedPlan(plan.id); void choosePlan(plan.id); }}>Choose sample plan</button></article>; })}</div>
         </div>
         <div><h3>3 · Authorize AutoPay and simulate first premium</h3>
-          {policies.length ? policies.map(policy => { const plan = plans.find(item => item.id === policy.plan_id); return <article key={policy.id}><strong>{plan?.name || policy.plan_id}</strong><p>₹{(policy.premium_paise / 100).toFixed(2)} / {policy.frequency} · cover: {policy.status} · payment: {policy.payment_status || 'unpaid'}</p>{policy.status !== 'active' && <button type="button" disabled={busy} onClick={() => void authorize(policy)}>I consent · authorize AutoPay</button>}</article>; }) : <p>Choose a sample plan to continue.</p>}
+          {policies.length ? policies.map(policy => { const plan = plans.find(item => item.id === policy.plan_id); return <article key={policy.id}><strong>{plan?.name || policy.plan_id}</strong><p>₹{(policy.premium_paise / 100).toFixed(2)} / {policy.frequency} · cover: {policy.status} · payment: {policy.payment_status || 'unpaid'}</p>{policy.status !== 'active' && policy.payment_status !== 'paid' && <button type="button" disabled={busy} onClick={() => void authorize(policy)}>{paymentProvider === 'upi-manual' ? 'Create one-time UPI payment' : 'I consent · authorize AutoPay'}</button>}{upiPayment?.policyId === policy.id && <div><p>Pay ₹{(upiPayment.amountPaise / 100).toFixed(2)} to <strong>{upiPayment.upiId}</strong> using reference <strong>{upiPayment.reference}</strong>.</p><a href={upiPayment.upiUrl}>Open your UPI app to pay →</a><p className="hint">Payment stays pending until the account owner verifies the incoming transfer.</p></div>}</article>; }) : <p>Choose a sample plan to continue.</p>}
         </div>
         <form onSubmit={submitClaim}>
           <h3>4 · Submit a claim</h3>
@@ -169,7 +196,7 @@ export default function Workflow() {
           <button disabled={busy || evidence.length === 0}>Submit claim for review</button>
         </form>
         <div><h3>5 · Claim status</h3>{claims.length ? claims.map(claim => <article key={claim.id}><strong>{claim.incident_type} · {claim.status}</strong><p>{claim.description}</p><small>Claim {claim.id} · estimated loss ₹{(claim.estimated_loss_paise / 100).toFixed(2)}</small></article>) : <p>No claims submitted yet.</p>}</div>
-      </> : <div><h3>Admin · claim review and payout tracking</h3>{claims.length ? claims.map(claim => <article key={claim.id}><strong>{claim.merchant_name} · {claim.incident_type} · {claim.status}</strong><p>{claim.description}</p><p>Loss estimate ₹{(claim.estimated_loss_paise / 100).toFixed(2)}</p>{claim.evidence?.map(file => <p key={file.id}><a href={`/api/evidence/${file.id}`} target="_blank" rel="noreferrer">View {file.fileName}</a></p>)}<div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{claim.status === 'submitted' && <button disabled={busy} onClick={() => void review(claim, 'start_review')}>Start review</button>}{claim.status === 'in_review' && <><button disabled={busy} onClick={() => void review(claim, 'approve')}>Approve</button><button disabled={busy} onClick={() => void review(claim, 'reject')}>Reject</button><button disabled={busy} onClick={() => void review(claim, 'request_information')}>Request information</button></>}{claim.status === 'approved' && <button disabled={busy} onClick={() => void review(claim, 'start_payout')}>Start payout</button>}{claim.status === 'payout_processing' && <button disabled={busy} onClick={() => void review(claim, 'mark_paid')}>Mark paid (demo)</button>}</div></article>) : <p>No claims are waiting for review.</p>}</div>}
+      </> : <div><h3>Admin · payment verification</h3><p>Confirm a transfer only after checking the credit in your UPI/bank account. Screenshots and payer-entered references are not proof.</p>{manualPayments.length ? manualPayments.map(payment => <article key={payment.id}><strong>{payment.merchantName} · ₹{(payment.amountPaise / 100).toFixed(2)}</strong><p>Reference {payment.paymentReference} · requested {new Date(payment.createdAt).toLocaleString()}</p><label style={field}>Bank/UPI transfer reference (UTR)<input value={upiReferenceInputs[payment.id] || ''} onChange={e => setUpiReferenceInputs(v => ({ ...v, [payment.id]: e.target.value }))} minLength={6} maxLength={100} placeholder="Enter only after verifying the credit"/></label><div style={{ display: 'flex', gap: 8 }}><button disabled={busy} onClick={() => void reviewUpiPayment(payment, 'confirm')}>Confirm received</button><button disabled={busy} onClick={() => void reviewUpiPayment(payment, 'reject')}>Reject / not received</button></div></article>) : <p>No UPI transfers are awaiting verification.</p>}<h3>Claim review and payout status</h3>{claims.length ? claims.map(claim => <article key={claim.id}><strong>{claim.merchant_name} · {claim.incident_type} · {claim.status}</strong><p>{claim.description}</p><p>Loss estimate ₹{(claim.estimated_loss_paise / 100).toFixed(2)}</p>{claim.evidence?.map(file => <p key={file.id}><a href={`/api/evidence/${file.id}`} target="_blank" rel="noreferrer">View {file.fileName}</a></p>)}<div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{claim.status === 'submitted' && <button disabled={busy} onClick={() => void review(claim, 'start_review')}>Start review</button>}{claim.status === 'in_review' && <><button disabled={busy} onClick={() => void review(claim, 'approve')}>Approve</button><button disabled={busy} onClick={() => void review(claim, 'reject')}>Reject</button><button disabled={busy} onClick={() => void review(claim, 'request_information')}>Request information</button></>}{claim.status === 'approved' && <button disabled={busy} onClick={() => void review(claim, 'start_payout')}>Start payout</button>}{claim.status === 'payout_processing' && <button disabled={busy} onClick={() => void review(claim, 'mark_paid')}>Mark paid (demo)</button>}</div></article>) : <p>No claims are waiting for review.</p>}</div>}
       {message && <p role="status">{message}</p>}
     </>}
     {error && <p role="alert" className="error">{error}</p>}

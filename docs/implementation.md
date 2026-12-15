@@ -49,3 +49,8 @@ Production payment design remains partner-dependent: obtain permitted settlement
 - Paytm is configured for provider-managed renewal and retry to avoid double debits. The scheduled collection job skips Paytm; signed status callbacks record payments. A successful premium callback records payment only and does not establish insurance cover; insurer issuance is still required.
 - To run staging, set `PAYTM_ENVIRONMENT=staging`, `PAYTM_MID`, `PAYTM_MERCHANT_KEY`, `PAYTM_WEBSITE=WEBSTAGING`, `PAYTM_SUBSCRIPTION_MODE=UPI`, and a publicly reachable HTTPS `PAYTM_CALLBACK_URL`. Test callbacks require a public tunnel. No credentials are committed.
 - Test with Paytm staging credentials before enabling this adapter. Merchant-product provisioning, callback URLs, supported payment modes, pre-debit notification behavior and retry terms must be confirmed with Paytm for the specific MID.
+
+## Manual UPI fallback
+- Local `PAYMENT_PROVIDER=upi-manual` creates a one-time `upi://pay` request using `MERCHANT_UPI_ID`. It does not create a mandate or verify payment automatically.
+- Payment requests stay pending until an admin checks the receiving account and records the UTR. Screenshots or payer-entered references alone must not be treated as proof. Successful manual reconciliation updates payment status only; insurer issuance is still required for cover.
+- Never use this fallback as a substitute for an insurer-approved premium collection arrangement in production.

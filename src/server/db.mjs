@@ -12,7 +12,7 @@ if(sqlite){sqlite.exec('PRAGMA busy_timeout=10000');sqlite.exec('PRAGMA foreign_
 let ready;
 async function initialize(){
   if(process.env.NODE_ENV==='production'&&!postgres)throw new Error('DATABASE_URL is required in production');
-  const migrations=['001_insurance_workflow.sql','002_payment_operations.sql'];
+  const migrations=['001_insurance_workflow.sql','002_payment_operations.sql','003_payment_status.sql','004_manual_upi_payments.sql'];
   if(postgres){
     await postgres.query('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL)');
     const client=await postgres.connect();
