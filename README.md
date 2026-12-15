@@ -29,3 +29,6 @@ See docs/workflow.md for ownership and stages, docs/api-contract.md for the endp
 ## GitHub
 Target repository: https://github.com/stillzepta/Paytm.git
 The connector returned 404, so remote contents and write access are unverified. No push has been performed. Do not overwrite remote history: clone the remote into a separate directory once access is fixed, then copy these starter files into a feature branch.
+
+## Extended demo
+After completing the assessment, preview shop photos, review reported shop condition and policy dates, compare three sample plans and simulate one daily settlement deduction with explicit consent. No photos are transmitted, and no real status verification, insurance issuance or funds movement occurs. Fourteen domain tests cover assessment and settlement rules. Browser/build verification still requires successful dependency installation.

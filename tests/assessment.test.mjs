@@ -8,3 +8,13 @@ test('zero is a known value',()=>assert.equal(assess({...base,stock:0}).amounts.
 test('existing cover requires policy review',()=>assert.match(assess({...base,existingCover:'yes'}).questions[0],/policy wording/));
 test('rejects invalid amounts',()=>{for(const stock of [-1,'invalid',Infinity,{},true])assert.throws(()=>assess({...base,stock}))});
 test('rejects missing name or invalid category',()=>{assert.throws(()=>assess({...base,name:''}));assert.throws(()=>assess({...base,type:'invalid'}))});
+import {preview,currentStatus} from '../src/server/protection.mjs';
+test('status never claims verification or active coverage',()=>{assert.equal(currentStatus().coverageActive,null);assert.equal(currentStatus().policyStatus,'Unverified')});
+test('settlement deduction uses integer paise',()=>{const r=preview({planId:'stock',balancePaise:100000,consent:true});assert.equal(r.deductedPaise,1000);assert.equal(r.remainingPaise,99000);assert.equal(r.coverageActive,false)});
+test('insufficient balance skips debit',()=>assert.equal(preview({planId:'shop',balancePaise:0,consent:true}).deductedPaise,0));
+test('consent and valid plan required',()=>{assert.throws(()=>preview({planId:'stock',balancePaise:10000,consent:false}));assert.throws(()=>preview({planId:'fake',balancePaise:10000,consent:true}));assert.throws(()=>preview({planId:'stock',balancePaise:-1,consent:true}))});
+
+test('reported policy dates never establish active coverage',()=>{const r=currentStatus({insurance:'yes',startDate:'2026-01-01',endDate:'2026-12-31'},new Date('2026-12-15T12:00:00Z'));assert.match(r.policyTimeline,/validity unverified/);assert.equal(r.coverageActive,null)});
+test('expired and future reported policy periods',()=>{const now=new Date('2026-12-15T12:00:00Z');assert.match(currentStatus({insurance:'yes',startDate:'2025-01-01',endDate:'2025-12-31'},now).policyTimeline,/ended/);assert.match(currentStatus({insurance:'yes',startDate:'2027-01-01',endDate:'2027-12-31'},now).policyTimeline,/not started/)});
+test('invalid policy dates and reversed periods rejected',()=>{assert.throws(()=>currentStatus({insurance:'yes',startDate:'2026-02-30'}));assert.throws(()=>currentStatus({insurance:'yes',startDate:'2026-12-01',endDate:'2026-01-01'}))});
+test('existing damage requires review',()=>assert.match(currentStatus({condition:'visible-damage'}).nextStep,/existing loss/));
