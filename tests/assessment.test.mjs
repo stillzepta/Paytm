@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assess} from '../src/server/assessment.mjs';
+const base={name:'Demo shop',type:'kirana',stock:'500000',equipment:'75000',existingCover:'no'};
+test('assesses declared values without inventing premiums',()=>{const r=assess(base);assert.equal(r.amounts.stock,500000);assert.equal(r.mode,'rules-demo');assert.equal(r.premium,undefined)});
+test('unknown values remain unknown',()=>{const r=assess({...base,stock:'',equipment:''});assert.equal(r.amounts.stock,null);assert.equal(r.questions.length,2)});
+test('zero is a known value',()=>assert.equal(assess({...base,stock:0}).amounts.stock,0));
+test('existing cover requires policy review',()=>assert.match(assess({...base,existingCover:'yes'}).questions[0],/policy wording/));
+test('rejects invalid amounts',()=>{for(const stock of [-1,'invalid',Infinity,{},true])assert.throws(()=>assess({...base,stock}))});
+test('rejects missing name or invalid category',()=>{assert.throws(()=>assess({...base,name:''}));assert.throws(()=>assess({...base,type:'invalid'}))});
