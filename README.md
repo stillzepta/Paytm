@@ -1,6 +1,7 @@
 # Dukaan Suraksha
+Independent Paytm product concept: merchant business protection review.
 
-Hackathon concept for merchant business protection. The existing responsive app provides a rules-based protection assessment, a sample cover comparison and a daily settlement preview. This branch adds demo backend workflows for recurring premiums and claim review.
+Merchant portal for merchant business protection. The existing responsive app provides a rules-based protection assessment, a sample cover comparison and a daily settlement preview. The backend includes demo backend workflows for recurring premiums and claim review.
 
 ## Run locally
 
@@ -12,6 +13,11 @@ npm run dev
 ```
 
 Demo identities use the configured merchant/admin emails. The seeded merchant ID is `merchant_demo`. The UI's existing assessment and daily deduction preview remain illustrative. The newly added policy, mandate, claim, evidence and admin APIs are available to a frontend integration through the API contract.
+## Verification
+Dependencies installed and production build/type checking pass. Domain tests cover assessment, status, settlement simulation and chat adapter behavior. Local server ports are blocked in this execution environment, so browser verification remains outstanding.
+
+## Assistant setup
+Copy .env.example to .env.local and set GEMINI_API_KEY and GEMINI_MODEL for the connected assistant. Without them, chat is an explicitly labelled local guide. See docs/apis.md for integrations and deployment prerequisites.
 
 ## What the backend demo does
 
