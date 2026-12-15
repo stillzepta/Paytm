@@ -34,7 +34,7 @@ All plan amounts remain synthetic. Mock mandate, collection and payout states do
 
 The server selects PostgreSQL when `DATABASE_URL` is set; production refuses to fall back to SQLite. Evidence uploads use private S3 when `S3_BUCKET` is set; production refuses local-file fallback. Configure OIDC issuer, audience and JWKS URL with `AUTH_MODE=oidc`; demo password login is disabled in production. Use workload credentials/IAM for the bucket and server-side encryption. GitHub Actions can call protected collection and reconciliation jobs every 15 minutes using `APP_BASE_URL` and `CRON_SECRET` repository secrets.
 
-These are adapter paths, not live insurance/payment integrations. A partner-approved payment adapter must implement the provider's current mandate, collection, webhook signature/normalization and reconciliation contract. The included payment provider is a local mock and will not run in production. Notifications are available in-app; email/SMS delivery needs a configured provider.
+The Paytm subscription adapter is available behind `PAYMENT_PROVIDER=paytm`, but needs an enabled Paytm MID, merchant key, approved callback URL and successful staging verification. Keep `PAYMENT_PROVIDER=mock` for the local demo. Payment confirmation does not issue insurance cover. Notifications are available in-app; email/SMS delivery needs a configured provider.
 
 ## Workflow
 

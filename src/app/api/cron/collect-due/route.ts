@@ -6,6 +6,7 @@ export const runtime='nodejs';
 export async function POST(req:Request){
   if(!process.env.CRON_SECRET)return Response.json({error:'CRON_SECRET is not configured'},{status:503});
   if(!validCronRequest(req))return Response.json({error:'Unauthorized scheduler request'},{status:401});
+  if(process.env.PAYMENT_PROVIDER==='paytm')return Response.json({checked:0,results:[],mode:'Paytm manages subscription collection and retries; wait for its signed callback.'});
   const now=timestamp();const due=await db.prepare("SELECT m.*,p.merchant_id FROM mandates m JOIN policies p ON p.id=m.policy_id WHERE m.status='active' AND m.next_collection_at<=? ORDER BY m.next_collection_at LIMIT 100").all(now) as {id:string;policy_id:string;merchant_id:string;frequency:string;amount_paise:number;retry_count:number;next_collection_at:string;provider_reference:string}[];
   const provider=paymentProvider();const results=[];
   for(const mandate of due){

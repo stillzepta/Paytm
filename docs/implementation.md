@@ -41,4 +41,11 @@ Production payment design remains partner-dependent: obtain permitted settlement
 - The payment webhook route verifies provider signatures, stores event IDs with a unique key, and processes each event once. The included HMAC verifier is for the local mock only.
 - Due collection uses stable idempotency keys and a durable attempt table. Failed collections retry daily up to three times, then pause the mandate. Reconciliation checks unresolved submitted attempts with the provider.
 - GitHub Actions invokes protected collection and reconciliation routes every 15 minutes. In-app notifications are stored in an outbox; email/SMS delivery still needs a provider adapter.
-- Live operation still needs the partner-specific Paytm and insurer adapters, deployment secrets and callback schemas. The scaffold does not move funds or issue cover.
+- Live operation still needs production credentials, Paytm MID provisioning and callback approval, plus an insurer adapter. Payment collection alone never issues cover.
+
+## Paytm subscriptions adapter
+- `PAYMENT_PROVIDER=paytm` selects the server-side Paytm subscription adapter; it signs API requests and verifies Paytm response and callback checksums with Paytm's checksum package.
+- The merchant authorizes a hosted Paytm subscription checkout. Weekly, monthly and yearly UPI frequencies are exposed; daily UPI mandates are rejected because Paytm does not support that cycle.
+- Paytm is configured for provider-managed renewal and retry to avoid double debits. The scheduled collection job skips Paytm; signed status callbacks record payments. A successful premium callback records payment only and does not establish insurance cover; insurer issuance is still required.
+- To run staging, set `PAYTM_ENVIRONMENT=staging`, `PAYTM_MID`, `PAYTM_MERCHANT_KEY`, `PAYTM_WEBSITE=WEBSTAGING`, `PAYTM_SUBSCRIPTION_MODE=UPI`, and a publicly reachable HTTPS `PAYTM_CALLBACK_URL`. Test callbacks require a public tunnel. No credentials are committed.
+- Test with Paytm staging credentials before enabling this adapter. Merchant-product provisioning, callback URLs, supported payment modes, pre-debit notification behavior and retry terms must be confirmed with Paytm for the specific MID.

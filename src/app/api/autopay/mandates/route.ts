@@ -15,8 +15,11 @@ export async function POST(req:Request){
     const mandate={id:newId('mandate'),policyId:policy.id,frequency:policy.frequency,amountPaise:policy.premium_paise,status:'authorization_pending',providerReference:provider.reference,createdAt:timestamp()};
     await db.prepare('INSERT INTO mandates(id,policy_id,frequency,amount_paise,status,provider_reference,created_at) VALUES(?,?,?,?,?,?,?)').run(mandate.id,mandate.policyId,mandate.frequency,mandate.amountPaise,mandate.status,mandate.providerReference,mandate.createdAt);
     await db.prepare('UPDATE policies SET mandate_id=? WHERE id=?').run(mandate.id,policy.id);
+    if(provider.initialPaymentOrderId){
+      await db.prepare("INSERT INTO payment_attempts(id,mandate_id,idempotency_key,due_at,attempt_no,amount_paise,status,created_at,updated_at) VALUES(?,?,?,?,0,?,'queued',?,?)").run(newId('attempt'),mandate.id,provider.initialPaymentOrderId,mandate.createdAt,mandate.amountPaise,mandate.createdAt,mandate.createdAt);
+    }
     await writeAudit(auth.session!.sub,'recurring_consent_recorded','mandate',mandate.id,{amountPaise:mandate.amountPaise,frequency:mandate.frequency});
     await notifyMerchant(auth.session!.sub,'mandate_pending','Authorize recurring payments','Review the terms and finish mandate authorization.');
-    return Response.json({mandate,authorizationUrl:provider.authorizationUrl?`${provider.authorizationUrl}?mandate=${mandate.id}`:null,notice:'Provider action only; coverage starts only after the insurer confirms policy issuance.'},{status:201});
+    return Response.json({mandate,authorizationUrl:provider.authorizationUrl||null,authorization:provider.authorization||null,notice:'Payment authorization is completed by the configured provider; coverage starts only after the insurer confirms policy issuance.'},{status:201});
   }catch(e){return Response.json({error:e instanceof Error?e.message:'Invalid request'},{status:400});}
 }

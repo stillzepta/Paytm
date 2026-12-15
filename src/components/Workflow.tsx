@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 type User = { sub: string; role: 'merchant' | 'admin'; email: string };
 type Plan = { id: string; name: string; annualPaise: number; stockLimit: number; equipmentLimit: number; description: string; exclusions: string[]; excess: string };
-type Policy = { id: string; plan_id: string; frequency: string; premium_paise: number; status: string; mandate_id?: string };
+type Policy = { id: string; plan_id: string; frequency: string; premium_paise: number; status: string; payment_status?: string; mandate_id?: string };
 type Claim = { id: string; status: string; incident_type: string; description: string; merchant_name?: string; estimated_loss_paise: number; evidence?: { id: string; fileName: string }[] };
 type Evidence = { storageRef: string; fileName: string; mimeType: string };
 
@@ -21,6 +21,7 @@ const field: React.CSSProperties = { display: 'grid', gap: 7, margin: '12px 0', 
 export default function Workflow() {
   const [user, setUser] = useState<User | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [supportedFrequencies, setSupportedFrequencies] = useState(['daily', 'weekly', 'monthly', 'yearly']);
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [error, setError] = useState('');
@@ -51,7 +52,7 @@ export default function Workflow() {
       setUser(data.user);
       await refresh(data.user.role);
     }).catch(() => undefined);
-    jsonRequest<{ plans: Plan[] }>('/api/plans').then(data => { if (active) setPlans(data.plans); }).catch(() => undefined);
+    jsonRequest<{ plans: Plan[]; supportedFrequencies: string[] }>('/api/plans').then(data => { if (active) { setPlans(data.plans); setSupportedFrequencies(data.supportedFrequencies); } }).catch(() => undefined);
     return () => { active = false; };
   }, [refresh]);
 
@@ -81,7 +82,12 @@ export default function Workflow() {
   async function authorize(policy: Policy) {
     setBusy(true); setError(''); setMessage('');
     try {
-      const result = await jsonRequest<{ mandate: { id: string }; authorizationUrl: string | null }>('/api/autopay/mandates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ policyId: policy.id, consent: true }) });
+      const result = await jsonRequest<{ mandate: { id: string }; authorizationUrl: string | null; authorization?: { action: string; fields: Record<string, string> } }>('/api/autopay/mandates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ policyId: policy.id, consent: true }) });
+      if (result.authorization) {
+        const form = document.createElement('form'); form.method = 'POST'; form.action = result.authorization.action;
+        for (const [name, value] of Object.entries(result.authorization.fields)) { const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; form.appendChild(input); }
+        document.body.appendChild(form); form.submit(); return;
+      }
       await jsonRequest(`/api/autopay/mandates/${result.mandate.id}/activate`, { method: 'POST' });
       await jsonRequest(`/api/autopay/mandates/${result.mandate.id}/collect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ success: true }) });
       await refresh('merchant'); setMessage('Demo AutoPay authorized and first premium simulated. No funds moved and no insurance cover was issued.');
@@ -146,11 +152,11 @@ export default function Workflow() {
         <div>
           <h3>2 · Choose sample cover and payment schedule</h3>
           <p>Illustrative products only. Premium is estimated from the annual sample price.</p>
-          <label style={field}>Payment frequency<select value={frequency} onChange={e => setFrequency(e.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+          <label style={field}>Payment frequency<select value={frequency} onChange={e => setFrequency(e.target.value)}>{supportedFrequencies.map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select></label>
           <div className="plan-grid">{plans.map(plan => { const amount = frequency === 'daily' ? Math.ceil(plan.annualPaise / 365) : frequency === 'weekly' ? Math.ceil(plan.annualPaise * 7 / 365) : frequency === 'monthly' ? Math.ceil(plan.annualPaise / 12) : plan.annualPaise; return <article key={plan.id}><h3>{plan.name}</h3><strong>₹{(amount / 100).toFixed(2)} / {frequency}</strong><p>{plan.description}</p><small>Exclusions: {plan.exclusions.join(', ')}. {plan.excess}. Sample only.</small><button type="button" disabled={busy} aria-pressed={selectedPlan === plan.id} onClick={() => { setSelectedPlan(plan.id); void choosePlan(plan.id); }}>Choose sample plan</button></article>; })}</div>
         </div>
         <div><h3>3 · Authorize AutoPay and simulate first premium</h3>
-          {policies.length ? policies.map(policy => { const plan = plans.find(item => item.id === policy.plan_id); return <article key={policy.id}><strong>{plan?.name || policy.plan_id}</strong><p>₹{(policy.premium_paise / 100).toFixed(2)} / {policy.frequency} · status: {policy.status}</p>{policy.status !== 'active' && <button type="button" disabled={busy} onClick={() => void authorize(policy)}>I consent · authorize demo AutoPay</button>}</article>; }) : <p>Choose a sample plan to continue.</p>}
+          {policies.length ? policies.map(policy => { const plan = plans.find(item => item.id === policy.plan_id); return <article key={policy.id}><strong>{plan?.name || policy.plan_id}</strong><p>₹{(policy.premium_paise / 100).toFixed(2)} / {policy.frequency} · cover: {policy.status} · payment: {policy.payment_status || 'unpaid'}</p>{policy.status !== 'active' && <button type="button" disabled={busy} onClick={() => void authorize(policy)}>I consent · authorize AutoPay</button>}</article>; }) : <p>Choose a sample plan to continue.</p>}
         </div>
         <form onSubmit={submitClaim}>
           <h3>4 · Submit a claim</h3>
