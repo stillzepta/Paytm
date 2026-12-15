@@ -12,9 +12,11 @@ npm install
 npm run dev
 ```
 
-Demo identities use the configured merchant/admin emails. The seeded merchant ID is `merchant_demo`. The UI's existing assessment and daily deduction preview remain illustrative. The newly added policy, mandate, claim, evidence and admin APIs are available to a frontend integration through the API contract.
+Sign in with the configured merchant/admin email and password. The merchant workspace connects profile setup, sample plan selection, frequency choice, simulated AutoPay authorization and first collection, private evidence upload, claim submission and status tracking. The admin workspace can review claims, inspect evidence and record demo payout status. All transactions and insurance products are simulations; no funds move and no policy is issued.
+
+The protection assessment and daily deduction preview remain illustrative. See the API contract for backend details.
 ## Verification
-Dependencies installed and production build/type checking pass. Domain tests cover assessment, status, settlement simulation and chat adapter behavior. Local server ports are blocked in this execution environment, so browser verification remains outstanding.
+Run `npm run typecheck`, `npm test` and `npm run build` to verify changes locally.
 
 ## Assistant setup
 Copy .env.example to .env.local and set GEMINI_API_KEY and GEMINI_MODEL for the connected assistant. Without them, chat is an explicitly labelled local guide. See docs/apis.md for integrations and deployment prerequisites.
@@ -36,4 +38,4 @@ These are adapter paths, not live insurance/payment integrations. A partner-appr
 
 ## Workflow
 
-See [API contract](docs/api-contract.md), [demo script](docs/demo-script.md), [implementation notes](docs/implementation.md) and the team's [workflow](docs/workflow.md). Real Paytm AutoPay/settlement and insurer integrations require partner APIs and credentials, verified webhooks, reconciliation and insurer policy/claims handling. The frontend still needs to connect its screens to the new authenticated workflows.
+See [API contract](docs/api-contract.md), [demo script](docs/demo-script.md), [implementation notes](docs/implementation.md) and the team's [workflow](docs/workflow.md). Real Paytm AutoPay/settlement and insurer integrations require partner APIs and credentials, verified webhooks, reconciliation and insurer policy/claims handling. Demo credentials must never be used in production.

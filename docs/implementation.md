@@ -34,7 +34,7 @@ Production payment design remains partner-dependent: obtain permitted settlement
 - The mock payment adapter records mandate consent/activation/collection/cancellation. It does not connect to Paytm AutoPay or debit a settlement.
 - Media uploads check file signatures and merchant ownership. Local mode stores private files; production requires private S3 with server-side encryption.
 - Admin review transitions and payout reference tracking are human-operated. A status feed is available through the merchant overview.
-- Frontend screens are not connected to these new authenticated APIs yet. Insurer issuance/claims, AI assistance and partner credentials remain future work.
+- The merchant workspace now connects profile setup, sample plan selection, payment frequency, demo mandate authorization and collection, evidence upload, claim submission and status tracking. The admin workspace supports human review, evidence access and demo payout status transitions. These flows use mock payment and sample insurance data; insurer issuance/claims, live payment rails, notification delivery and partner credentials remain future work.
 
 ## Production operations groundwork
 - Auth switches to OIDC JWT/JWKS verification with issuer, audience, merchant ID and role claims. Demo password sessions are disabled in production.
