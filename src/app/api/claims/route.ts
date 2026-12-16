@@ -11,8 +11,12 @@ export async function GET(req:Request){
 export async function POST(req:Request){
   const auth=await requireRole(req,['merchant']);if(auth.error)return auth.error;
   try{
-    const data=schema.parse(await req.json());const policy=await db.prepare("SELECT id FROM policies WHERE id=? AND merchant_id=? AND status='active'").get(data.policyId,auth.session!.sub);
+    const data=schema.parse(await req.json());const policy=await db.prepare("SELECT id,created_at FROM policies WHERE id=? AND merchant_id=? AND status='active'").get(data.policyId,auth.session!.sub) as {id:string;created_at:string}|undefined;
     if(!policy)return Response.json({error:'An active policy owned by this merchant is required.'},{status:409});
+    const incidentTime=new Date(data.incidentAt).getTime();
+    if(incidentTime>Date.now()+5*60*1000)return Response.json({error:'The incident date cannot be in the future.'},{status:400});
+    if(incidentTime<new Date(policy.created_at).getTime())return Response.json({error:'The incident happened before this policy was created, so it cannot be claimed.'},{status:400});
+    if(new Set(data.evidence.map(e=>e.storageRef)).size!==data.evidence.length)return Response.json({error:'Each evidence file can be attached only once.'},{status:400});
     const uploads=await Promise.all(data.evidence.map(e=>db.prepare('SELECT id,file_name,mime_type FROM claim_evidence WHERE id=? AND merchant_id=? AND claim_id IS NULL').get(e.storageRef.replace(/^evidence:/,''),auth.session!.sub) as Promise<{id:string;file_name:string;mime_type:string}|undefined>));
     if(uploads.some((u,i)=>!u||u.file_name!==data.evidence[i].fileName||u.mime_type!==data.evidence[i].mimeType))return Response.json({error:'Evidence must match verified uploads owned by this merchant.'},{status:400});
     const id=newId('claim');const created=timestamp();await db.transaction(async tx=>{

@@ -9,6 +9,7 @@ export function assess(input) {
     const raw = input[field];
     if (raw === '' || raw === null || raw === undefined) { amounts[field] = null; continue; }
     if (!['string', 'number'].includes(typeof raw) || (typeof raw === 'string' && !raw.trim())) throw new Error('Enter a valid asset value.');
+    if (typeof raw === 'string' && !/^\d+(\.\d+)?$/.test(raw.trim())) throw new Error('Enter a valid asset value.');
     const value = Number(raw);
     if (!Number.isFinite(value) || value < 0 || value > 1000000000) throw new Error('Asset values must be between ₹0 and ₹1 billion.');
     amounts[field] = value;

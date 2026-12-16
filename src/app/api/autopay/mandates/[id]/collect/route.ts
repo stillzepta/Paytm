@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { requireRole } from '@/server/auth';
 import { db,newId,notifyMerchant,timestamp,writeAudit } from '@/server/db.mjs';
 import { paymentProvider } from '@/server/payment';
+import { nextDueDate } from '@/server/payment/operations';
 const bodySchema=z.object({success:z.boolean().default(true)});
 export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   const auth=await requireRole(req,['merchant']);if(auth.error)return auth.error;
@@ -20,4 +21,4 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
     return Response.json({payment:{id:paymentId,status,amountPaise:mandate.amount_paise,createdAt:created},policyStatus,nextCollectionAt:retryAt,retryAt:result.status==='succeeded'?null:retryAt,notice:'Simulated collection only; no funds moved.'},{status:201});
   }catch(e){return Response.json({error:e instanceof Error?e.message:'Invalid collection request'},{status:400});}
 }
-function nextDue(frequency:'daily'|'weekly'|'monthly'|'yearly'){const d=new Date();if(frequency==='daily')d.setDate(d.getDate()+1);if(frequency==='weekly')d.setDate(d.getDate()+7);if(frequency==='monthly')d.setMonth(d.getMonth()+1);if(frequency==='yearly')d.setFullYear(d.getFullYear()+1);return d.toISOString();}
+const nextDue=(frequency:'daily'|'weekly'|'monthly'|'yearly')=>nextDueDate(new Date(),frequency);
